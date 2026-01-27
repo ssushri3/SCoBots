@@ -184,3 +184,7 @@ baselines/old_numeric_table.txt
 
 extract
 resources
+resources.zip
+resources/
+*.gif
+*.mp4
