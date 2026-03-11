@@ -10,7 +10,8 @@ import numpy as np
 import torch as th
 from rtpt import RTPT
 from stable_baselines3 import PPO
-from stable_baselines3.common.atari_wrappers import EpisodicLifeEnv, AtariWrapper
+#from stable_baselines3.common.atari_wrappers import EpisodicLifeEnv, AtariWrapper
+from stable_baselines3.common.atari_wrappers import EpisodicLifeEnv
 from stable_baselines3.common.callbacks import CheckpointCallback, EveryNTimesteps, BaseCallback, CallbackList, \
     EvalCallback
 from stable_baselines3.common.env_checker import check_env
@@ -23,6 +24,12 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize, VecTra
 import utils.parser.parser
 from scobi import Environment
 from utils.model_card import ModelCard
+# Disable SB3 AtariWrapper entirely (OCAtari incompatible)
+class AtariWrapper:
+    def __init__(self, env, **kwargs):
+        self.env = env
+    def __getattr__(self, name):
+        return getattr(self.env, name)
 
 MULTIPROCESSING_START_METHOD = "spawn" if os.name == 'nt' else "fork"  # 'nt' == Windows
 
@@ -105,13 +112,15 @@ def _get_directory(path, exp_name):
 
 def main():
     flags_dictionary = utils.parser.parser.parse_train()
-
+    #debug ptints:
+    print("DEBUG RGB:", flags_dictionary["rgb"])
+    print("DEBUG FULL FLAGS:", flags_dictionary)
     exp_name = flags_dictionary["exp_name"]
     n_envs = int(flags_dictionary["environments"])
     n_eval_envs = 4
     n_eval_episodes = 8
     eval_env_seed = (int(flags_dictionary["seed"]) + 42) * 2 #different seeds for eval
-    training_timestamps = 20_000_000
+    training_timestamps = 5_000_000
     checkpoint_frequency = 1_000_000
     eval_frequency = 500_000
     rtpt_frequency = 100_000
@@ -150,7 +159,7 @@ def main():
                               refresh_yaml=refresh,
                               hud=flags_dictionary["hud"]
                               )
-            env = EpisodicLifeEnv(env=env)
+        #    env = EpisodicLifeEnv(env=env)
             env = Monitor(env)
             env.reset(seed=seed + rank)
             return env
@@ -282,7 +291,9 @@ def main():
         focus_file_path = Path(flags_dictionary["focus_dir"]) / flags_dictionary["pruned_ff_name"]
         shutil.copy(focus_file_path, ckpt_path / focus_file_path.name)
     model.learn(total_timesteps=training_timestamps, callback=cb_list, progress_bar=flags_dictionary["progress"])
-
+    # --- Persist VecNormalize stats explicitly ---
+    if isinstance(train_env, VecNormalize):
+        train_env.save(os.path.join(ckpt_path, "best_vecnormalize.pkl"))
     model_card.update_card(ckpt_path, model.num_timesteps, training_timestamps, model.sde_sample_freq, n_eval_episodes,
                            model.gae_lambda, model.n_steps, model.batch_size, model.ent_coef, model.gamma,
                            model.policy_class.__name__)

@@ -16,6 +16,7 @@ from viper_extract import DTClassifierModel
 
 import utils.parser.parser
 from scobi import Environment
+from scobi.perturbations import perturb_ball_position
 
 
 def flist(l):
@@ -97,15 +98,15 @@ def main():
         version = ""
 
     exp_name += str(version)
-    checkpoint_str = "best_model" # "model_5000000_steps" #"best_model"
-    vecnorm_str = "best_vecnormalize.pkl"
-    model_path = Path("resources/checkpoints", exp_name, checkpoint_str)
-    vecnorm_path = Path("resources/checkpoints",  exp_name, vecnorm_str)
+    #checkpoint_str = "best_model" # "model_5000000_steps" #"best_model"
+    #vecnorm_str = "best_vecnormalize.pkl"
+    model_path = Path("resources/training_logs", exp_name, "final_model.zip")
+    vecnorm_path = Path("resources/training_logs",  exp_name, "best_vecnormalize.pkl")
     ff_file_path = Path("resources/checkpoints", exp_name)
-    if not _ensure_completeness(ff_file_path):
-        print('Training not completed!')
-        print('Delete the folder ' + str(ff_file_path) + ' or complete the training process')
-        return
+    #if not _ensure_completeness(ff_file_path):
+    #    print('Training not completed!')
+    #    print('Delete the folder ' + str(ff_file_path) + ' or complete the training process')
+    #    return
     EVAL_ENV_SEED = 84
     if variant == "rgb":
         env = make_vec_env(env_str, seed=EVAL_ENV_SEED, wrapper_class=WarpFrame)
@@ -118,10 +119,15 @@ def main():
                           reward=0) #env reward only for evaluation
 
         _, _ = env.reset(seed=EVAL_ENV_SEED)
-        dummy_vecenv = DummyVecEnv([lambda :  env])
-        env = VecNormalize.load(vecnorm_path, dummy_vecenv)
-        env.training = False
-        env.norm_reward = False
+        dummy_vecenv = DummyVecEnv([lambda: env])
+
+        if vecnorm_path.exists():
+            env = VecNormalize.load(vecnorm_path, dummy_vecenv)
+            env.training = False
+            env.norm_reward = False
+        else:
+            print("VecNormalize stats not found. Running without normalization.")
+            env = dummy_vecenv
     if viper:
         print("loading viper tree of " + exp_name)
         if isinstance(viper, str):
@@ -140,13 +146,37 @@ def main():
     if variant == "rgb":
         img = plt.imshow(env.get_images()[0])
     else:
-        scobi_env = env.venv.envs[0]
+        # handle both VecNormalize and plain DummyVecEnv
+        if hasattr(env, "venv"):
+            scobi_env = env.venv.envs[0]
+        else:
+            scobi_env = env.envs[0]
+
         img = plt.imshow(scobi_env.obj_obs)
 
     if progress_bar:
         with tqdm(total=time, desc="Episodes completed") as pbar:
             while True:
-                action, _ = model.predict(obs, deterministic=True)
+                # original action
+                orig_action, _ = model.predict(obs, deterministic=True) 
+                
+
+                # --- causal perturbation: per-dimension ---
+#                if 'total' not in locals():
+#                    total = 0
+#                    changed = 0
+#
+                # perturb one dimension at a time (example: dim 0)
+#                perturbed_obs = obs.copy()
+#                perturbed_obs[:, 0] += 5.0   # small intervention
+
+#                pert_action, _ = model.predict(perturbed_obs, deterministic=True)
+
+#                total += 1
+#                changed += int(orig_action != pert_action)
+
+               
+                action = orig_action
                 obs, reward, done, info = env.step(action)
 
                 current_rew += reward #scobi_env.original_reward

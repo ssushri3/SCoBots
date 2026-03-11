@@ -470,6 +470,11 @@ class Focus():
             funcs = [i for e in self.CURRENT_FUNC_COMPUTE_LAYER for i in e]
             out = props + funcs
             self.FEATURE_VECTOR_SIZE = len(out)
+            #debug prints begin - SS 03/03 428 AM
+            print("Object dim:", self.FEATURE_VECTOR_PROPS_SIZE)
+            print("Total dim:", self.FEATURE_VECTOR_SIZE)
+            print("Relation dim:", self.FEATURE_VECTOR_SIZE - self.FEATURE_VECTOR_PROPS_SIZE)
+            #debug prints ends - SS 03/03 428 AM
             if self.HIDE_PROPERTIES:
                 self.OBSERVATION_SIZE = len(funcs)
             else:
