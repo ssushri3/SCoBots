@@ -43,6 +43,7 @@ if __name__ == "__main__":
         env,
         verbose=1,
         seed=args.seed,
+        device="cpu",
     )
 
     model.learn(
