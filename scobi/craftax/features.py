@@ -71,7 +71,13 @@ def _inventory_block(inventory):
         "wood_pickaxe", "stone_pickaxe", "iron_pickaxe",
         "wood_sword",   "stone_sword",   "iron_sword",
     ]
-    vals   = [min(inventory.get(f, 0.0) / 9.0, 1.0) for f in fields]
+    tool_fields = {"wood_pickaxe", "stone_pickaxe", "iron_pickaxe",
+                    "wood_sword",   "stone_sword",   "iron_sword"}
+    vals = [
+        min(float(inventory.get(f, 0.0)), 1.0) if f in tool_fields
+        else min(inventory.get(f, 0.0) / 9.0, 1.0)
+        for f in fields
+    ]
     labels = [f"inventory.{f}" for f in fields]
     return vals, labels
 
